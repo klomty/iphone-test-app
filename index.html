@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <!-- iPhoneのホーム画面に追加したときに全画面アプリとして動かす設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="動作テスト">
+  <title>iPhone 動作テストアプリ</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --sub: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 24px);
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 18px;
+      margin: 0;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: bold;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--warn);
+    }
+
+    .badge.app-mode {
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--ok);
+    }
+
+    .status-list {
+      font-size: 13px;
+      color: var(--sub);
+      line-height: 1.7;
+    }
+
+    .status-list strong {
+      color: var(--text);
+    }
+
+    .center-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      margin: auto 0;
+    }
+
+    .counter-box {
+      text-align: center;
+    }
+
+    .count-num {
+      font-size: 64px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -2px;
+      font-variant-numeric: tabular-nums;
+      transition: transform 0.08s ease;
+    }
+
+    .count-num.pop {
+      transform: scale(1.15);
+      color: var(--accent);
+    }
+
+    .combo-label {
+      height: 22px;
+      font-size: 14px;
+      font-weight: bold;
+      color: var(--accent);
+      margin-top: 6px;
+    }
+
+    .tap-btn {
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #fff;
+      font-size: 22px;
+      font-weight: 800;
+      box-shadow: 0 12px 30px var(--accent-glow);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .tap-btn:active {
+      transform: scale(0.93);
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+
+    .footer {
+      display: flex;
+      gap: 10px;
+    }
+
+    .sub-btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: var(--card);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .sub-btn:active {
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="header">
+      <h1>実機テストモニター</h1>
+      <span id="modeBadge" class="badge">ブラウザ表示</span>
+    </div>
+    <div class="status-list">
+      <div>起動状態: <strong id="modeText">Safariから直接開いています</strong></div>
+      <div>現在時刻: <strong id="clockText">--:--:--</strong></div>
+      <div>画面サイズ: <strong id="sizeText">-</strong></div>
+    </div>
+  </div>
+
+  <div class="center-area">
+    <div class="counter-box">
+      <div id="countDisplay" class="count-num">0</div>
+      <div id="comboDisplay" class="combo-label"></div>
+    </div>
+    <button id="tapBtn" class="tap-btn">TAP!</button>
+  </div>
+
+  <div class="footer">
+    <button id="themeBtn" class="sub-btn">背景色を変更</button>
+    <button id="resetBtn" class="sub-btn">カウントリセット</button>
+  </div>
+
+  <script>
+    // 1. ホーム画面から起動されたか判定
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const modeBadge = document.getElementById('modeBadge');
+    const modeText = document.getElementById('modeText');
+
+    if (isStandalone) {
+      modeBadge.textContent = 'アプリモード';
+      modeBadge.classList.add('app-mode');
+      modeText.textContent = 'ホーム画面のアイコンから全画面起動中！';
+    }
+
+    // 2. 時計と画面サイズの表示（JS動作テスト）
+    const clockText = document.getElementById('clockText');
+    const sizeText = document.getElementById('sizeText');
+
+    function updateInfo() {
+      const now = new Date();
+      clockText.textContent = now.toLocaleTimeString('ja-JP');
+      sizeText.textContent = `${window.innerWidth} × ${window.innerHeight} px`;
+    }
+    updateInfo();
+    setInterval(updateInfo, 1000);
+    window.addEventListener('resize', updateInfo);
+
+    // 3. タップ＆ローカル保存テスト
+    const STORAGE_KEY = 'iphone_test_tap_count';
+    let count = 0;
+    try {
+      count = Number(localStorage.getItem(STORAGE_KEY)) || 0;
+    } catch (e) {}
+
+    let combo = 0;
+    let comboTimer = null;
+
+    const countDisplay = document.getElementById('countDisplay');
+    const comboDisplay = document.getElementById('comboDisplay');
+    const tapBtn = document.getElementById('tapBtn');
+
+    countDisplay.textContent = count;
+
+    tapBtn.addEventListener('click', () => {
+      count++;
+      combo++;
+      countDisplay.textContent = count;
+
+      try {
+        localStorage.setItem(STORAGE_KEY, String(count));
+      } catch (e) {}
+
+      // ポップアニメーション
+      countDisplay.classList.remove('pop');
+      void countDisplay.offsetWidth;
+      countDisplay.classList.add('pop');
+
+      if (combo >= 2) {
+        comboDisplay.textContent = `${combo} COMBO!`;
+      }
+
+      clearTimeout(comboTimer);
+      comboTimer = setTimeout(() => {
+        combo = 0;
+        comboDisplay.textContent = '';
+      }, 800);
+    });
+
+    // 4. 背景テーマ切替
+    const themes = ['#0f172a', '#1e1b4b', '#064e3b', '#3f1d2e'];
+    let themeIdx = 0;
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      themeIdx = (themeIdx + 1) % themes.length;
+      document.documentElement.style.setProperty('--bg', themes[themeIdx]);
+    });
+
+    // 5. リセット
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      count = 0;
+      combo = 0;
+      countDisplay.textContent = '0';
+      comboDisplay.textContent = '';
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
+    });
+  </script>
+</body>
+</html>
